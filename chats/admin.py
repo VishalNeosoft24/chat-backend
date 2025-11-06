@@ -3,8 +3,8 @@ from .models import Chat, Message, MessageStatus
 
 @admin.register(Chat)
 class ChatAdmin(admin.ModelAdmin):
-    list_display = ('id', 'type', 'name', 'created_at')
-    list_filter = ('type', 'created_at')
+    list_display = ('id', 'chat_type', 'name', 'created_at')
+    list_filter = ('chat_type', 'created_at')
     search_fields = ('name',)
 
 @admin.register(Message)

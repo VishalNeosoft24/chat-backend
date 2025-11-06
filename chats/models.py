@@ -9,7 +9,7 @@ class Chat(models.Model):
     )
 
     name = models.CharField(max_length=255, blank=True)
-    type = models.CharField(max_length=10, choices=CHAT_TYPES, default='private')
+    chat_type = models.CharField(max_length=10, choices=CHAT_TYPES, default='private')
     participants = models.ManyToManyField(User, related_name='chats')
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -29,6 +29,10 @@ class Message(models.Model):
     content = models.TextField(blank=True)
     message_type = models.CharField(max_length=10, choices=MESSAGE_TYPES, default='text')
     image = models.ImageField(upload_to='chat_images/', null=True, blank=True)
+    reply_to = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='replies')
+
+    is_edited = models.BooleanField(default=False)
+    is_deleted = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -43,8 +47,11 @@ class MessageStatus(models.Model):
         ('sent', 'Sent'),
         ('delivered', 'Delivered'),
         ('read', 'Read')
-    ])
+    ], default='sent')
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('message', 'user')
 
     def __str__(self):
         return f"{self.message} ➝ {self.user.username} [{self.status}]"
