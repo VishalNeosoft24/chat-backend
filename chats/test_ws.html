@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>WhatsApp Chat Test — Fixed</title>
+  <style>
+    body{ font-family:"Segoe UI", Arial, sans-serif; background:#ece5dd; display:flex; align-items:center; justify-content:center; height:100vh; margin:0;}
+    .chat-container { width:400px; height:620px; background:#fff; border-radius:10px; box-shadow:0 4px 18px rgba(0,0,0,0.12); display:flex; flex-direction:column; overflow:hidden;}
+    .chat-header{ background:#075e54; color:#fff; padding:12px; text-align:center; font-weight:600;}
+    .chat-header .sub { font-size:12px; color:#cfeee6; display:block; margin-top:6px; }
+    .chat-box { flex:1; padding:12px; background:#e5ddd5; overflow:auto; display:flex; flex-direction:column; gap:8px; }
+    .bubble { max-width: 76%; padding:8px 10px; border-radius:12px; word-break:break-word; position:relative; display:inline-block; }
+    .meta { display:block; font-size:11px; color:#666; margin-bottom:4px; }
+    .sent { align-self:flex-end; background:#dcf8c6; }
+    .received { align-self:flex-start; background:#fff; }
+    .pending { opacity:0.7; }
+    .status-dot { font-size:10px; margin-left:8px; color:#888; }
+    .footer { padding:10px; background:#f6f6f6; border-top:1px solid #ddd; display:flex; gap:8px; }
+    #message { flex:1; padding:10px 12px; border-radius:20px; border:1px solid #ccc; outline:none; }
+    button.send { width:44px; height:44px; border-radius:50%; border:none; background:#075e54; color:#fff; cursor:pointer; }
+    .typing { font-size:13px; color:#555; margin:6px 12px; display:none; }
+    /* small ack indicator */
+    .ack { font-size:11px; color:#666; display:inline-block; margin-left:6px; vertical-align:middle; }
+    .ack.sent { color:#4a4a4a; } .ack.delivered { color:#4fc3f7; } .ack.read { color:#2196f3; }
+  </style>
+</head>
+<body>
+  <div class="chat-container">
+    <div class="chat-header">
+      WhatsApp Chat Test
+      <span class="sub" id="status">🟡 Connecting...</span>
+    </div>
+
+    <div id="chatBox" class="chat-box"></div>
+    <div id="typing" class="typing">User is typing…</div>
+
+    <div class="footer">
+      <input id="message" placeholder="Type a message" oninput="onTyping()" autocomplete="off" />
+      <button class="send" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+
+<script>
+/*
+  How to use:
+  - Open this file in two browser tabs.
+  - For each tab, enter:
+      * JWT token (prompt)
+      * your numerical user id (prompt)
+      * your display name (prompt)
+  - Both tabs must use the same chatId (we use 1 here).
+*/
+
+/* configuration (set chat server / id as needed) */
+const wsHost = 'ws://127.0.0.1:8000';
+const chatId = 1;
+
+/* collect user info */
+const token = prompt('Enter JWT access token (access):');
+const currentUserId = prompt('Your numeric user id (e.g. 2):').trim();
+const currentUserName = prompt('Your display name (e.g. alice):').trim();
+
+/* connect */
+const ws = new WebSocket(`${wsHost}/ws/chat/${chatId}/?token=${encodeURIComponent(token)}`);
+
+/* DOM refs */
+const chatBox = document.getElementById('chatBox');
+const statusEl = document.getElementById('status');
+const typingEl = document.getElementById('typing');
+const msgInput = document.getElementById('message');
+
+/* state — local mapping client_id -> element; serverId -> element */
+const pendingMap = new Map();   // client_id -> element
+const serverMap = new Map();    // server_message_id -> element
+
+ws.addEventListener('open', () => {
+  statusEl.textContent = '🟢 Online';
+});
+
+ws.addEventListener('close', () => {
+  statusEl.textContent = '🔴 Disconnected';
+});
+
+/* handle incoming events from server */
+ws.addEventListener('message', (ev) => {
+  let data;
+  try { data = JSON.parse(ev.data); } catch(e){ console.error('bad json', e); return; }
+
+  // typing event
+  if (data.type === 'typing') {
+    typingEl.style.display = data.is_typing ? 'block' : 'none';
+    return;
+  }
+
+  // delivery/read/status update events (if you emit them)
+  if (data.type === 'delivery_status' || data.type === 'message_read' || data.type === 'read_notification') {
+    // example structure: { type: 'delivery_status', message_id:123, user_id:5, status:'delivered' }
+    const msgEl = serverMap.get(String(data.message_id));
+    if (msgEl) {
+      // show an ack label (simple)
+      let ack = msgEl.querySelector('.ack');
+      if (!ack) {
+        ack = document.createElement('span'); ack.className='ack';
+        msgEl.appendChild(ack);
+      }
+      if (data.status === 'delivered') { ack.textContent = '✔✔'; ack.className='ack delivered'; }
+      if (data.status === 'read' || data.type === 'message_read') { ack.textContent = '✔✔'; ack.className='ack read'; }
+    }
+    return;
+  }
+
+  // chat message broadcast from server
+  if (data.type === 'chat_message' || data.message) {
+    // IMPORTANT: server must include sender_id, sender_name (or sender_name fallback),
+    // and if client sent client_id, the server should echo client_id back.
+    const serverId = data.id ? String(data.id) : null;
+    const clientId = data.client_id || null;
+    const senderId = data.sender_id ? String(data.sender_id) : null;
+    const senderName = data.sender_name || data.sender || `User ${senderId || '??'}`;
+    const text = data.message || '';
+
+    // If this message echoes a local pending message (client_id present and we have element),
+    // update the pending element (attach serverId) instead of adding a duplicate.
+    if (clientId && pendingMap.has(clientId)) {
+      const el = pendingMap.get(clientId);
+      // attach server id mapping and update user info (server authoritative)
+      el.dataset.serverId = serverId || '';
+      serverMap.set(serverId, el);
+      // ensure alignment uses server sender_id
+      if (senderId === currentUserId) {
+        el.classList.remove('received'); el.classList.add('sent');
+      } else {
+        el.classList.remove('sent'); el.classList.add('received');
+      }
+      // set the username to server-provided name
+      const meta = el.querySelector('.meta-name');
+      if (meta) meta.textContent = senderName;
+      // optionally set ack to sent
+      let ack = el.querySelector('.ack'); if (!ack) { ack = document.createElement('span'); ack.className='ack sent'; el.appendChild(ack); }
+      ack.textContent = '✔'; ack.className='ack sent';
+      // now this client_id is no longer pending
+      pendingMap.delete(clientId);
+      return;
+    }
+
+    // Duplicate guard: if serverId already exists in view, skip
+    if (serverId && serverMap.has(serverId)) return;
+
+    // Otherwise render as a normal incoming message
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble msg ' + (senderId === currentUserId ? 'sent' : 'received');
+    if (clientId) bubble.dataset.clientId = clientId;
+    if (serverId) bubble.dataset.serverId = serverId;
+    if (serverId) serverMap.set(serverId, bubble);
+
+    // meta line (username)
+    const meta = document.createElement('div');
+    meta.className = 'meta meta-name';
+    meta.textContent = senderName;
+    bubble.appendChild(meta);
+
+    // message text
+    const textNode = document.createElement('div');
+    textNode.textContent = text;
+    bubble.appendChild(textNode);
+
+    chatBox.appendChild(bubble);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+});
+
+/* send typing event with debounce */
+let typingTimeout;
+function onTyping(){
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type:'typing', is_typing: true }));
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(()=> {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type:'typing', is_typing:false }));
+    }, 1200);
+  }
+}
+
+/* send message: create local pending bubble, send payload including client_id */
+function sendMessage(){
+  const text = msgInput.value.trim();
+  if (!text || ws.readyState !== WebSocket.OPEN) return;
+  const clientId = 'c_' + Date.now() + '_' + Math.floor(Math.random()*9999);
+
+  // local optimistic render (pending)
+  const pending = document.createElement('div');
+  pending.className = 'bubble msg sent pending';
+  pending.dataset.clientId = clientId;
+
+  const meta = document.createElement('div'); meta.className='meta meta-name'; meta.textContent = currentUserName;
+  const body = document.createElement('div'); body.textContent = text;
+  const ack = document.createElement('span'); ack.className='ack sent'; ack.textContent = '…'; // pending indicator
+
+  pending.appendChild(meta);
+  pending.appendChild(body);
+  pending.appendChild(ack);
+
+  chatBox.appendChild(pending);
+  chatBox.scrollTop = chatBox.scrollHeight;
+
+  // remember pending element
+  pendingMap.set(clientId, pending);
+
+  // send payload (include client_id); DO NOT include server-only fields (backend sets sender_id)
+  const payload = {
+    message_type: 'text',
+    message: text,
+    client_id: clientId,
+    // OPTIONAL: you can omit sender_id and sender_name if server will derive from token.
+    // If server expects sender_name or you want optimistic display, you can include sender_name.
+    sender_name: currentUserName
+  };
+
+  ws.send(JSON.stringify(payload));
+  msgInput.value = '';
+}
+
+/* small helper to simulate marking read/delivered: optional,
+   real system should send delivered/read events from client when message actually received/read */
+</script>
+</body>
+</html>

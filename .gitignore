@@ -1,0 +1,101 @@
+/.env
+/chat-backend-env.postman_environment.json
+/chat-backend.postman_collection.json
+/venv
+
+# ======================
+# Python
+# ======================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.py.class
+
+# Virtual environment
+venv/
+env/
+.venv/
+.env/
+ENV/
+env.bak/
+venv.bak/
+
+# ======================
+# Django
+# ======================
+*.log
+*.pot
+*.pyc
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+static/
+tmp/
+local_settings.py
+
+# ======================
+# Django REST Framework
+# (No special files, but cache or build dirs can appear)
+.cache/
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# ======================
+# IDEs and Editors
+# ======================
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.DS_Store
+
+# ======================
+# OS / System Files
+# ======================
+Thumbs.db
+.DS_Store
+*.bak
+*.tmp
+*.orig
+
+# ======================
+# Environment & Config
+# ======================
+.env
+*.env
+.env.local
+.env.*.local
+
+# ======================
+# Testing
+# ======================
+.coverage
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+pytest_cache/
+test-results/
+
+# ======================
+# Docker
+# ======================
+docker-compose.override.yml
+*.pid
+
+# ======================
+# Jupyter / Notebooks
+# ======================
+.ipynb_checkpoints
+
+# ======================
+# Migrations cache (optional)
+# Comment this if you want to keep migrations in git
+# ======================
+# */migrations/
+# !*/migrations/__init__.py
