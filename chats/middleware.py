@@ -1,43 +1,36 @@
-# chats/middleware.py
-
-from urllib.parse import parse_qs
+# core/middleware.py
+from channels.middleware import BaseMiddleware
 from django.contrib.auth.models import AnonymousUser
-from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework_simplejwt.tokens import UntypedToken
 from channels.db import database_sync_to_async
-from users.models import User
-import logging
+from django.contrib.auth import get_user_model
+from jwt import decode as jwt_decode
+from django.conf import settings
+from jwt import InvalidTokenError
 
-logger = logging.getLogger(__name__)
+@database_sync_to_async
+def get_user(validated_token):
+    User = get_user_model()
+    try:
+        return User.objects.get(id=validated_token["user_id"])
+    except User.DoesNotExist:
+        return AnonymousUser()
 
-class JWTAuthMiddleware:
-    def __init__(self, app):
-        self.app = app
-
+class JWTAuthMiddleware(BaseMiddleware):
     async def __call__(self, scope, receive, send):
+        token = None
         query_string = scope.get("query_string", b"").decode()
-        query_params = parse_qs(query_string)
-        token = query_params.get("token", [None])[0]
+        if "token=" in query_string:
+            token = query_string.split("token=")[-1]
 
-        logger.info("🔹 Incoming WebSocket connection")
-        logger.info(f"🔹 Query params: {query_params}")
+        if token:
+            try:
+                validated = UntypedToken(token)
+                decoded_data = jwt_decode(token, settings.SECRET_KEY, algorithms=["HS256"])
+                scope["user"] = await get_user(decoded_data)
+            except InvalidTokenError:
+                scope["user"] = AnonymousUser()
+        else:
+            scope["user"] = AnonymousUser()
 
-        scope["user"] = await self.get_user(token)
-        logger.info(f"✅ Scope user: {scope['user']}")
-
-        return await self.app(scope, receive, send)
-
-    @database_sync_to_async
-    def get_user(self, token):
-        try:
-            if not token:
-                logger.warning("⚠️ No token provided")
-                return AnonymousUser()
-
-            access_token = AccessToken(token)
-            user_id = access_token["user_id"]
-            user = User.objects.get(id=user_id)
-            logger.info(f"✅ Authenticated user: {user.username}")
-            return user
-        except Exception as e:
-            logger.error(f"❌ Token authentication failed: {e}")
-            return AnonymousUser()
+        return await super().__call__(scope, receive, send)

@@ -8,6 +8,7 @@ class User(AbstractUser):
     last_seen = models.DateTimeField(blank=True, null=True)
     phone_number = models.CharField(max_length=15, unique=True)
     is_online = models.BooleanField(default=False)
+    display_name = models.CharField(max_length=100, blank=True, null=True)
     
     def __str__(self):
         return self.username or self.phone_number

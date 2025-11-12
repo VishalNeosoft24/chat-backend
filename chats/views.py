@@ -13,6 +13,17 @@ from chats.models import MessageStatus
 from chats.serializers import MessageStatusSerializer
 
 
+# class ChatListCreateView(generics.ListCreateAPIView):
+#     serializer_class = ChatSerializer
+#     permission_classes = [permissions.IsAuthenticated]
+
+#     def get_queryset(self):
+#         return Chat.objects.filter(participants=self.request.user)
+
+#     def perform_create(self, serializer):
+#         chat = serializer.save()
+#         chat.participants.add(self.request.user)
+
 class ChatListCreateView(generics.ListCreateAPIView):
     serializer_class = ChatSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -20,9 +31,17 @@ class ChatListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         return Chat.objects.filter(participants=self.request.user)
 
+    def get_serializer_context(self):
+        # IMPORTANT: pass request to serializer so UserMiniSerializer can access it
+        context = super().get_serializer_context()
+        context.update({"request": self.request})
+        return context
+
     def perform_create(self, serializer):
         chat = serializer.save()
+        # ensure creator is participant
         chat.participants.add(self.request.user)
+
 
 class ChatDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ChatSerializer

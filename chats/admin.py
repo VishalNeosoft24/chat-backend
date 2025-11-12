@@ -9,7 +9,7 @@ class ChatAdmin(admin.ModelAdmin):
 
 @admin.register(Message)
 class MessageAdmin(admin.ModelAdmin):
-    list_display = ('id', 'chat', 'sender', 'message_type', 'created_at')
+    list_display = ('id', 'content', 'chat', 'sender', 'message_type', 'created_at')
     list_filter = ('message_type', 'created_at')
     search_fields = ('sender__username', 'chat__name', 'content')
 

@@ -79,65 +79,27 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 file_name = f"{user.username}_{timezone.now().strftime('%Y%m%d%H%M%S')}.jpg"
                 image_file = ContentFile(image_data, name=file_name)
 
-                chat = await database_sync_to_async(Chat.objects.get)(id=self.chat_id)
-                msg = await database_sync_to_async(Message.objects.create)(
-                    chat=chat,
-                    sender=user,
-                    content=caption,
-                    message_type="image",
-                    image=image_file
-                )
-
-                # Save sender's status as 'sent'
-                await database_sync_to_async(MessageStatus.objects.create)(
-                    message=msg,
-                    user=user,
-                    status='sent'
-                )
-
-                client_id = data.get('client_id')  # read client_id from incoming payload (may be None)
-                msg_obj = await self.create_message(user, message, message_type)  # creates Message and returns dict
+                msg_obj = await self.create_message(user, caption, "image", image_url=image_file)
 
                 await self.channel_layer.group_send(
                     self.chat_group_name,
                     {
                         'type': 'chat_message',
-                        'id': msg_obj['id'],
-                        'message': msg_obj['content'],
-                        'sender_id': msg_obj['sender_id'],
-                        'sender_name': msg_obj.get('sender_username', ''),
-                        'message_type': msg_obj['message_type'],
-                        'chat_id': msg_obj['chat_id'],
-                        'created_at': msg_obj['created_at'],
-                        'client_id': client_id,   # echo back to clients
+                        'message': msg_obj
                     }
                 )
 
 
-                # await self.channel_layer.group_send(
-                #     self.chat_group_name,
-                #     {
-                #         'type': 'chat_message',
-                #         'id': msg.id,
-                #         'message': msg.content,
-                #         'sender_id': msg.sender.id,
-                #         'sender_username': msg.sender.username,
-                #         'message_type': msg.message_type,
-                #         'chat_id': msg.chat.id,
-                #         'image': msg.image.url if msg.image else None,
-                #         'created_at': msg.created_at.strftime('%Y-%m-%d %H:%M:%S'),
-                #     }
-                # )
-
         elif message_type == "text":
             message = data.get('message')
             msg_obj = await self.create_message(user, message, message_type)
+            print('msg_obj: ', msg_obj)
 
             await self.channel_layer.group_send(
                 self.chat_group_name,
                 {
                     'type': 'chat_message',
-                    **msg_obj
+                    'message': msg_obj
                 }
             )
 
@@ -145,12 +107,20 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.set_user_online(user.id)
 
     async def chat_message(self, event):
-        await self.send(text_data=json.dumps(event))
+        message_data = event.get('message')
+        if not message_data:
+            return
 
-        message_id = event.get('id')
+        await self.send(text_data=json.dumps({
+            "type": "chat.message",  # frontend expects this type
+            "message": message_data
+        }))
+
+        # delivery logic
+        message_id = message_data.get('id')
         user = self.scope["user"]
 
-        if message_id and user.id != event.get("sender_id"):
+        if message_id and user.id != message_data.get("sender_id"):
             await self.mark_message_as_delivered(message_id, user)
             await self.channel_layer.group_send(
                 self.chat_group_name,

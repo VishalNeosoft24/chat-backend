@@ -12,7 +12,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('username', 'email', 'password', 'password2')
+        fields = ('username', 'email', 'password', 'password2', 'phone_number')
 
     def validate(self, attrs):
         if attrs['password'] != attrs['password2']:
@@ -28,5 +28,5 @@ class RegisterSerializer(serializers.ModelSerializer):
 class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'profile_picture_url', 'about_status', 'last_seen')
-        read_only_fields = ('id', 'email', 'last_seen')
+        fields = ('id', 'username', 'display_name', 'email', 'about_status', 'last_seen', 'profile_picture_url', 'phone_number')
+        read_only_fields = ('id', 'email', 'last_seen', 'username', 'profile_picture_url', 'phone_number')

@@ -1,0 +1,55 @@
+#   09
+# ---------
+1 - 37, PCRM_INTERACTION_BKP_09, PCRM_ACC_BKP_09, TEMP_BKP,
+2 - 37
+3 - 37
+4 - 36
+5 - 36
+6 - 
+7 - 
+8 - 
+9 - 
+10 - 
+11 - 
+12 - 
+13 - 
+14 - 
+15 - 
+16 - 
+17 - 
+18 - 
+19 - 
+20 - 
+21 - 
+22 - 
+23 - 
+24 - 
+25 - 
+26 - 
+27 - 
+28 - 
+29 - 
+30 - 
+
+    
+
+#-------10------
+25 - TEMP_BKP
+19 - TEMP_BKP
+18 - TEMP_BKP
+16 - TEMP_BKP
+9 - TEMP_BKP
+
+#-------09-----
+28 - TEMP_BKP
+25 - TEMP_BKP
+24 - 37/36 TEMP_BKP, TASK_REPORT_TABLE, X4_PATIENT_NEW_ENROLLMENT, --Done
+21 - TEMP_BKP
+19 - TEMP_BKP
+18 - TEMP_BKP
+06 - TEMP_BKP, PCRM_ACC_BKP_09, PCRM_INTERACTION_BKP_09 -- Time travel data is not available for table PCRM_INTERACTION_BKP_09. The requested time is either beyond the allowed time travel period or before the object creation time.
+05 - TEMP_BKP, PCRM_ACC_BKP_09, PCRM_INTERACTION_BKP_09 -- Time travel data is not available for table PCRM_INTERACTION_BKP_09. The requested time is either beyond the allowed time travel period or before the object creation time.
+04 - TEMP_BKP, PCRM_ACC_BKP_09, PCRM_INTERACTION_BKP_09 -- Time travel data is not available for table PCRM_INTERACTION_BKP_09. The requested time is either beyond the allowed time travel period or before the object creation time.
+03 - TEMP_BKP, PCRM_ACC_BKP_09, PCRM_INTERACTION_BKP_09 -- Time travel data is not available for table PCRM_INTERACTION_BKP_09. The requested time is either beyond the allowed time travel period or before the object creation time.
+02 - TEMP_BKP, PCRM_ACC_BKP_09, PCRM_INTERACTION_BKP_09 -- Time travel data is not available for table PCRM_INTERACTION_BKP_09. The requested time is either beyond the allowed time travel period or before the object creation time.
+01 - TEMP_BKP, PCRM_ACC_BKP_09, PCRM_INTERACTION_BKP_09 -- Time travel data is not available for table PCRM_INTERACTION_BKP_09. The requested time is either beyond the allowed time travel period or before the object creation time.
