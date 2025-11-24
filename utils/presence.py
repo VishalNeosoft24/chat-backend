@@ -14,11 +14,12 @@ def mark_user_online(user_id):
 
 def mark_user_offline(user_id):
     redis_conn.delete(f"user:{user_id}:online")
+    redis_conn.set(f"user_last_seen:{user_id}", time())
 
 def is_user_online(user_id):
     return redis_conn.exists(f"user:{user_id}:online") == 1
 
-def get_user_last_seen(user_id):
+async def get_user_last_seen(user_id):
     timestamp = redis_conn.get(f"user_last_seen:{user_id}")
     if timestamp:
         return datetime.fromtimestamp(float(timestamp))

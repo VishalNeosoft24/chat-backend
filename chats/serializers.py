@@ -1,4 +1,6 @@
 from rest_framework import serializers
+
+from utils.presence import get_user_last_seen, is_user_online
 from .models import Chat, Message
 from users.models import User
 from chats.models import MessageStatus
@@ -24,7 +26,7 @@ class UserMiniSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'profile_picture_url', 'display_name', 'phone_number']
+        fields = ['id', 'username', 'profile_picture_url', 'display_name', 'phone_number', 'is_online', 'last_seen']
 
     def get_display_name(self, obj: User):
         """
@@ -56,6 +58,15 @@ class UserMiniSerializer(serializers.ModelSerializer):
 
         # No contact saved
         return obj.phone_number or obj.username
+    
+    def get_is_online(self, obj):
+        return is_user_online(obj.id)
+
+    def get_last_seen(self, obj):
+        last_seen_dt = get_user_last_seen(obj.id)
+        if last_seen_dt:
+            return last_seen_dt.isoformat()
+        return None
 
 
 class ChatSerializer(serializers.ModelSerializer):
@@ -67,10 +78,27 @@ class ChatSerializer(serializers.ModelSerializer):
         source='participants'
     )
     chat_display_name = serializers.SerializerMethodField()
+    last_message = serializers.SerializerMethodField()
 
     class Meta:
         model = Chat
-        fields = ['id', 'name', 'chat_type', 'chat_display_name', 'participants', 'participant_ids', 'created_at']
+        fields = ['id', 'name', 'chat_type', 'chat_display_name', 'last_message', 'participants', 'participant_ids', 'created_at']
+
+    # # Optimized way to get last messages
+    # def get_last_message(self, obj):
+    #     if hasattr(obj, 'last_message_id'):
+    #         message = Message.objects.filter(id=obj.last_message_id).first()
+    #         return LastMessageSerializer(message).data if message else None
+    #     return None
+    # #===============================================================================
+
+    def get_last_message(self, obj):
+        last_msg = obj.messages.order_by('-created_at').first()
+        if last_msg:
+            return LastMessageSerializer(last_msg).data
+        return None
+
+
 
     def get_chat_display_name(self, obj: Chat):
         """
@@ -95,19 +123,41 @@ class ChatSerializer(serializers.ModelSerializer):
         serializer = UserMiniSerializer(other, context={'request': request})
         return serializer.data.get('display_name') or other.username
 
-
-class MessageSerializer(serializers.ModelSerializer):
-    sender = UserMiniSerializer(read_only=True)
-
-    class Meta:
-        model = Message
-        fields = ['id', 'sender', 'content', 'message_type', 'created_at', 'image']
-        read_only_fields = ['id', 'chat', 'sender', 'created_at']
-
-
 class MessageStatusSerializer(serializers.ModelSerializer):
-    user = serializers.StringRelatedField()
+    user = serializers.StringRelatedField() 
 
     class Meta:
         model = MessageStatus
         fields = ['id', 'message', 'user', 'status', 'updated_at']
+
+
+class MessageSerializer(serializers.ModelSerializer):
+    sender = UserMiniSerializer(read_only=True)
+    message_status = serializers.SerializerMethodField()
+
+    def get_message_status(self, obj:Message):
+        statuses = MessageStatus.objects.filter(message=obj)
+        return MessageStatusSerializer(statuses, many=True).data
+
+
+    class Meta:
+        model = Message
+        fields = ['id', 'sender', 'content', 'message_type', 'created_at', 'image', 'message_status']
+        read_only_fields = ['id', 'chat', 'sender', 'created_at']
+
+
+class LastMessageSerializer(serializers.ModelSerializer):
+    sender = UserMiniSerializer()
+
+    class Meta:
+        model = Message
+        fields = ['id', 'sender', 'content', 'message_type', 'created_at']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+
+        if instance.message_type == "image":
+            data["content"] = "📷 Image"
+            data["image_url"] = instance.image.url if instance.image else None
+
+        return data

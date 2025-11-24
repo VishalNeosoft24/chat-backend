@@ -11,6 +11,8 @@ from utils.presence import get_user_last_seen, is_user_online
 from rest_framework.permissions import IsAuthenticated
 from chats.models import MessageStatus
 from chats.serializers import MessageStatusSerializer
+from django.db.models import OuterRef, Subquery
+
 
 
 # class ChatListCreateView(generics.ListCreateAPIView):
@@ -29,7 +31,15 @@ class ChatListCreateView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Chat.objects.filter(participants=self.request.user)
+        latest_message = Message.objects.filter(
+            chat=OuterRef('pk')
+        ).order_by('-created_at')
+
+        return (
+            Chat.objects
+            .filter(participants=self.request.user)
+            .annotate(last_message_id=Subquery(latest_message.values('id')[:1]))
+        )
 
     def get_serializer_context(self):
         # IMPORTANT: pass request to serializer so UserMiniSerializer can access it
